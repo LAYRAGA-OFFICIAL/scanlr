@@ -2,7 +2,7 @@
 
 <img src="static/logo.png" alt="SCANLR Logo" width="180" />
 
-# ⚡ SCANLR
+# ⚡ SCANLR ⚡
 ### **AI-Powered Web Security Scanner**
 
 *Guardian of the Digital Frontier — Scan. Detect. Secure.*
