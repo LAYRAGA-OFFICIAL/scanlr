@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ scan.target_url }} — SCANLR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div style="display: flex; align-items: center; gap: 12px;">
+    <a href="/" class="btn-back">←</a>
+    <div>
+      <h1 class="page-title" style="font-size: 1.4rem;">{{ scan.target_url }}</h1>
+      <p class="page-subtitle">
+        {{ scan.ai_provider }} / {{ scan.ai_model }} • {{ scan.scan_mode }} mode •
+        {{ scan.started_at.strftime('%d %b %Y, %H:%M') }} •
+        <span style="color: #00d9ff; font-weight: 600;">SCANLR</span>
+      </p>
+    </div>
+  </div>
+  <button id="export-btn" class="btn-secondary" onclick="exportJSON()">📥 Export JSON</button>
+</div>
+
+<div id="progress-container" class="glass-card progress-container" style="{% if scan.status != 'running' %}display: none;{% endif %}">
+  <div class="progress-header">
+    <span>🔄 Scan Progress</span>
+    <span id="progress-text" class="neon-cyan">{{ scan.progress }}%</span>
+  </div>
+  <div class="progress-bar-big">
+    <div id="progress-fill" class="progress-fill" style="width: {{ scan.progress }}%"></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="overview">📊 Overview</button>
+  <button class="tab" data-tab="findings">⚠️ Findings (<span id="findings-count">0</span>)</button>
+  <button class="tab" data-tab="logs">📡 Live Logs</button>
+  <button class="tab" data-tab="tech">🔧 Teknologi</button>
+  <button class="tab" data-tab="tools">🛠️ Tool Calls</button>
+  <button class="tab" data-tab="chat">🤖 AI Chat</button>
+</div>
+
+<div id="tab-overview" class="tab-content active">
+  <div class="score-grid">
+    <div class="glass-card score-card">
+      <div class="score-label">Risk Score</div>
+      <div id="risk-score" class="score-value">-</div>
+      <div class="score-sub">dari 10</div>
+    </div>
+    <div class="glass-card score-card">
+      <div class="score-label">Security Grade</div>
+      <div id="grade" class="score-value">-</div>
+      <div class="score-sub">rating keseluruhan</div>
+    </div>
+    <div class="glass-card score-card">
+      <div class="score-label">Durasi</div>
+      <div id="duration" class="score-value">-</div>
+      <div class="score-sub">total waktu scan</div>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">📈 Distribusi Severity</h3>
+    <div id="severity-chart" class="severity-chart"></div>
+  </div>
+
+  <div class="glass-card" style="margin-top: 16px;">
+    <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">ℹ️ Informasi Scan</h3>
+    <div class="info-grid">
+      <div><span>Target</span><strong>{{ scan.target_url }}</strong></div>
+      <div><span>Status</span><strong id="scan-status">{{ scan.status }}</strong></div>
+      <div><span>Provider</span><strong>{{ scan.ai_provider }}</strong></div>
+      <div><span>Model</span><strong>{{ scan.ai_model }}</strong></div>
+      <div><span>Mode</span><strong>{{ scan.scan_mode }}</strong></div>
+      <div><span>Total Findings</span><strong id="info-findings">0</strong></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-findings" class="tab-content">
+  <div id="findings-list" class="findings-list">
+    <div class="empty-state"><p>Memuat findings...</p></div>
+  </div>
+</div>
+
+<div id="tab-logs" class="tab-content">
+  <div class="glass-card logs-container">
+    <div class="logs-header">
+      <span class="dot-red"></span>
+      <span>LIVE SCAN LOGS — SCANLR</span>
+    </div>
+    <div id="logs-list" class="logs-list"></div>
+  </div>
+</div>
+
+<div id="tab-tech" class="tab-content">
+  <div id="tech-list"></div>
+</div>
+
+<div id="tab-tools" class="tab-content">
+  <div id="tools-list"></div>
+</div>
+
+<div id="tab-chat" class="tab-content">
+  <div class="chat-container">
+    <div id="chat-messages" class="chat-messages">
+      <div class="chat-empty">
+        <img src="/static/logo.png" alt="SCANLR" style="width: 80px; height: 80px; border-radius: 20px; box-shadow: 0 0 30px rgba(0, 217, 255, 0.4); margin-bottom: 12px;" />
+        <h3>SCANLR AI Assistant</h3>
+        <p>Tanyakan tentang temuan, cara perbaikan, atau prioritas</p>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <textarea id="chat-input" placeholder="Tanya tentang temuan, vulnerability, atau cara perbaikan..." rows="1"></textarea>
+      <button id="chat-send" class="btn-primary">📤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.SCAN_ID = "{{ scan.id }}";
+  window.SCAN_STATUS = "{{ scan.status }}";
+</script>
+<script src="/static/js/scan-detail.js"></script>
+{% endblock %}

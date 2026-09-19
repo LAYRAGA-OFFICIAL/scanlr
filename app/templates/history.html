@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Riwayat — SCANLR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-icon-box icon-cyan">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 3-6.7"/>
+        <polyline points="3 4 3 10 9 10"/>
+        <polyline class="accent" points="12 7 12 12 16 14"/>
+      </svg>
+    </div>
+    <div class="page-title-box">
+      <h1 class="page-title gradient-text">Riwayat Scan</h1>
+      <p class="page-subtitle">Semua pemindaian yang pernah Anda lakukan dengan <strong>SCANLR</strong></p>
+    </div>
+  </div>
+</div>
+
+<div class="filter-bar glass-card">
+  <input type="text" id="search-input" placeholder="🔍 Cari berdasarkan URL..." />
+  <div class="filter-buttons">
+    <button class="filter-btn active" data-filter="all">Semua</button>
+    <button class="filter-btn" data-filter="done">Selesai</button>
+    <button class="filter-btn" data-filter="running">Berjalan</button>
+    <button class="filter-btn" data-filter="failed">Gagal</button>
+  </div>
+</div>
+
+<div id="history-list" class="scan-list glass-card">
+  {% for scan in scans %}
+  <a href="/scan/{{ scan.id }}" class="scan-row"
+     data-url="{{ scan.target_url|lower }}" data-status="{{ scan.status }}">
+    <span class="status-dot status-{{ scan.status }}"></span>
+    <div class="scan-info">
+      <div class="scan-url">{{ scan.target_url }}</div>
+      <div class="scan-meta">
+        {{ scan.started_at.strftime('%d %b %Y, %H:%M') }} •
+        {{ scan.ai_provider }} •
+        {{ scan.scan_mode }} •
+        {{ scan.findings_count }} findings
+      </div>
+    </div>
+    {% if scan.grade %}
+    <span class="grade grade-{{ scan.grade[0] }}">{{ scan.grade }}</span>
+    {% endif %}
+    {% if scan.risk_score %}
+    <span class="risk-mini">{{ scan.risk_score }}/10</span>
+    {% endif %}
+    <span class="badge badge-{{ scan.status }}">{{ scan.status }}</span>
+    <span class="chevron">›</span>
+  </a>
+  {% endfor %}
+  {% if not scans %}
+  <div class="empty-state">
+    <div class="empty-icon">📭</div>
+    <h3>Belum ada riwayat</h3>
+    <p>Scan pertama Anda akan muncul di sini</p>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  const searchInput = document.getElementById('search-input');
+  const filterButtons = document.querySelectorAll('.filter-btn');
+  let currentFilter = 'all';
+
+  function applyFilters() {
+    const q = searchInput.value.toLowerCase();
+    document.querySelectorAll('.scan-row').forEach(row => {
+      const url = row.dataset.url || '';
+      const status = row.dataset.status || '';
+      const matchSearch = url.includes(q);
+      const matchFilter = currentFilter === 'all' || status === currentFilter;
+      row.style.display = (matchSearch && matchFilter) ? '' : 'none';
+    });
+  }
+
+  searchInput.addEventListener('input', applyFilters);
+  filterButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      applyFilters();
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SCANLR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-icon-box icon-cyan">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="9" rx="1"/>
+        <rect x="14" y="3" width="7" height="5" rx="1"/>
+        <rect x="14" y="12" width="7" height="9" rx="1"/>
+        <rect x="3" y="16" width="7" height="5" rx="1"/>
+        <circle class="accent" cx="6.5" cy="7.5" r="1"/>
+      </svg>
+    </div>
+    <div class="page-title-box">
+      <h1 class="page-title gradient-text">Security Dashboard</h1>
+      <p class="page-subtitle">Monitor & kelola pemindaian keamanan web Anda — <strong>SCANLR by LAYRAGA OFFICIAL</strong></p>
+    </div>
+  </div>
+  <a href="/new-scan" class="btn-primary">⚡ Mulai Scan Baru</a>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card stat-cyan">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <circle cx="12" cy="12" r="5"/>
+        <circle class="accent" cx="12" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Total Scans</div>
+      <div class="stat-value">{{ stats.total }}</div>
+    </div>
+  </div>
+
+  <div class="stat-card stat-purple">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 2v4"/>
+        <path d="M12 18v4"/>
+        <path d="M4.93 4.93l2.83 2.83"/>
+        <path d="M16.24 16.24l2.83 2.83"/>
+        <path d="M2 12h4"/>
+        <path d="M18 12h4"/>
+        <path d="M4.93 19.07l2.83-2.83"/>
+        <path d="M16.24 7.76l2.83-2.83"/>
+        <circle class="accent" cx="12" cy="12" r="3"/>
+      </svg>
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Running</div>
+      <div class="stat-value">{{ stats.running }}</div>
+    </div>
+  </div>
+
+  <div class="stat-card stat-pink">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line class="accent" x1="12" y1="9" x2="12" y2="13"/>
+        <line class="accent" x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Total Findings</div>
+      <div class="stat-value">{{ stats.findings }}</div>
+    </div>
+  </div>
+
+  <div class="stat-card stat-orange">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24">
+        <polyline points="3 17 9 11 13 15 21 7"/>
+        <polyline class="accent" points="14 7 21 7 21 14"/>
+      </svg>
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Avg Risk Score</div>
+      <div class="stat-value">{{ stats.avg_risk }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="glass-card">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
+    <h2 style="font-size: 16px; font-weight: 700;">⏱️ Recent Scans</h2>
+    <a href="/history" class="link-cyan">Lihat Semua →</a>
+  </div>
+
+  {% if scans %}
+  <div class="scan-list">
+    {% for scan in scans %}
+    <a href="/scan/{{ scan.id }}" class="scan-row">
+      <span class="status-dot status-{{ scan.status }}"></span>
+      <div class="scan-info">
+        <div class="scan-url">{{ scan.target_url }}</div>
+        <div class="scan-meta">
+          {{ scan.started_at.strftime('%d %b %Y, %H:%M') }} • {{ scan.scan_mode }} • {{ scan.ai_provider }}
+        </div>
+      </div>
+      {% if scan.status == 'running' %}
+      <div class="progress-mini">
+        <div class="progress-bar-mini" style="width: {{ scan.progress }}%"></div>
+        <span class="progress-text">{{ scan.progress }}%</span>
+      </div>
+      {% endif %}
+      {% if scan.grade %}
+      <span class="grade grade-{{ scan.grade[0] }}">{{ scan.grade }}</span>
+      {% endif %}
+      <span class="badge badge-{{ scan.status }}">{{ scan.status }}</span>
+      {% if scan.findings_count > 0 %}
+      <span class="findings-count">{{ scan.findings_count }} findings</span>
+      {% endif %}
+      <span class="chevron">›</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🛡️</div>
+    <h3>Belum ada scan</h3>
+    <p>Mulai pemindaian pertama Anda untuk melihat hasil di sini</p>
+    <a href="/new-scan" class="btn-primary" style="margin-top: 16px;">Mulai Scan Pertama</a>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  {% if stats.running > 0 %}
+  setTimeout(() => location.reload(), 5000);
+  {% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan — SCANLR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-icon-box icon-pink">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        <circle class="accent" cx="12" cy="12" r="1"/>
+      </svg>
+    </div>
+    <div class="page-title-box">
+      <h1 class="page-title gradient-text">Pengaturan</h1>
+      <p class="page-subtitle">Konfigurasi <strong>SCANLR</strong> — AI provider & mode pemindaian</p>
+    </div>
+  </div>
+  <button id="add-provider-btn" class="btn-primary">➕ Tambah Provider</button>
+</div>
+
+<div class="glass-card settings-section" style="border: 1px solid rgba(0, 217, 255, 0.2);">
+  <h2>🌐 Mode Pemindaian</h2>
+  <p class="hint">Pilih jenis target yang boleh di-scan oleh SCANLR.</p>
+
+  <div style="display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 12px; flex-wrap: wrap;">
+    <div id="local-scan-icon" style="font-size: 32px;">🌍</div>
+    <div style="flex: 1; min-width: 200px;">
+      <div id="local-scan-title" style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">
+        Scan Online Saja
+      </div>
+      <div id="local-scan-desc" style="font-size: 12px; color: var(--text-muted);">
+        Blokir localhost, 127.0.0.1, dan IP privat (10.x, 192.168.x, dll). Aman untuk production.
+      </div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="allow-local-toggle" />
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <div id="local-scan-status" style="margin-top: 12px; font-size: 13px; color: var(--text-muted);"></div>
+</div>
+
+<div id="provider-form-card" class="glass-card settings-section" style="display: none;">
+  <h2 id="form-title">➕ Tambah Provider Baru</h2>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label>Nama Provider *</label>
+      <input type="text" id="p-name" placeholder="Misal: OpenAI, Groq, Mistral, Custom LLM" />
+    </div>
+    <div class="form-group">
+      <label>Tipe Provider *</label>
+      <select id="p-type">
+        <option value="openai">OpenAI / OpenAI-compatible (Groq, Mistral, DeepSeek, Custom)</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="google">Google (Gemini)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Base URL (Opsional — isi kalau custom OpenAI-compatible)</label>
+    <input type="text" id="p-baseurl" placeholder="https://api.mistral.ai/v1 atau https://api.groq.com/openai/v1" />
+    <small class="hint">
+      Contoh:<br>
+      • Mistral: <code>https://api.mistral.ai/v1</code><br>
+      • Groq: <code>https://api.groq.com/openai/v1</code><br>
+      • DeepSeek: <code>https://api.deepseek.com</code><br>
+      • OpenAI: kosongkan (default)
+    </small>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label>Model Default *</label>
+      <input type="text" id="p-model" placeholder="open-mistral-nemo / gpt-4o-mini / claude-3-5-sonnet" />
+    </div>
+    <div class="form-group">
+      <label>API Key *</label>
+      <div class="input-with-icon">
+        <input type="password" id="p-apikey" placeholder="gsk_... / sk-... / AIza..." />
+        <button type="button" class="btn-icon toggle-eye" data-target="p-apikey">👁️</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="form-error" style="color: #ff2d55; margin-top: 8px; display: none;"></div>
+
+  <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+    <button id="save-provider-btn" class="btn-primary">💾 Simpan Provider</button>
+    <button id="cancel-provider-btn" class="btn-secondary">❌ Batal</button>
+  </div>
+  <input type="hidden" id="editing-provider-id" value="" />
+</div>
+
+<div class="glass-card settings-section">
+  <h2>📋 Daftar Provider AI</h2>
+  <p class="hint">Klik ⭐ untuk jadikan default. Provider default dipakai untuk AI Chat & analisis scan.</p>
+  <div id="providers-list" class="providers-list">
+    <div style="color: var(--text-muted);">Memuat...</div>
+  </div>
+</div>
+
+<div class="glass-card settings-section" id="default-card" style="display: none;">
+  <h2>🎯 Default Provider & Model</h2>
+  <p class="hint">Provider yang dipakai untuk AI Chat.</p>
+  <div class="form-row">
+    <div class="form-group">
+      <label>Provider Default</label>
+      <select id="default-provider-id"></select>
+    </div>
+    <div class="form-group">
+      <label>Model Default</label>
+      <input type="text" id="default-model-input" placeholder="open-mistral-nemo" />
+    </div>
+  </div>
+  <button id="save-default-btn" class="btn-primary">💾 Simpan Default</button>
+</div>
+
+<div class="glass-card settings-section notice-card">
+  <h3>⚠️ Security Notice — SCANLR</h3>
+  <ul>
+    <li>✅ API key dienkripsi dengan Fernet (AES-128-CBC)</li>
+    <li>✅ Key tidak pernah masuk ke log</li>
+    <li>✅ <strong>Mode Online</strong>: blokir localhost & IP privat (aman untuk production)</li>
+    <li>✅ <strong>Mode Lokal</strong>: izinkan scan aplikasi lokal (untuk testing)</li>
+    <li>⚠️ Hanya scan target yang Anda miliki izinnya</li>
+  </ul>
+</div>
+
+<script>
+  let allProviders = [];
+  let currentDefaultId = null;
+
+  document.addEventListener('click', (e) => {
+    if (e.target.classList.contains('toggle-eye')) {
+      const target = document.getElementById(e.target.dataset.target);
+      if (target) target.type = target.type === 'password' ? 'text' : 'password';
+    }
+  });
+
+  async function loadSettings() {
+    try {
+      const res = await fetch('/api/settings');
+      const data = await res.json();
+      allProviders = data.providers || [];
+      currentDefaultId = data.default_provider_id;
+
+      const toggle = document.getElementById('allow-local-toggle');
+      toggle.checked = data.allow_local_scan || false;
+      updateToggleUI(data.allow_local_scan || false);
+
+      renderProvidersList();
+      renderDefaultSelect(data);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function updateToggleUI(isLocal) {
+    const icon = document.getElementById('local-scan-icon');
+    const title = document.getElementById('local-scan-title');
+    const desc = document.getElementById('local-scan-desc');
+    const status = document.getElementById('local-scan-status');
+
+    if (isLocal) {
+      icon.textContent = '🏠';
+      title.textContent = 'Scan Lokal & Online (Testing)';
+      title.style.color = '#00d9ff';
+      desc.textContent = 'Izinkan scan localhost, 127.0.0.1, dan IP privat (10.x, 192.168.x, dll). Untuk testing aplikasi lokal.';
+      status.innerHTML = '<span style="color: #00d9ff;">✅ Mode Lokal AKTIF — Anda bisa scan http://localhost:3000 dan IP privat</span>';
+    } else {
+      icon.textContent = '🌍';
+      title.textContent = 'Scan Online Saja';
+      title.style.color = '';
+      desc.textContent = 'Blokir localhost, 127.0.0.1, dan IP privat (10.x, 192.168.x, dll). Aman untuk production.';
+      status.innerHTML = '<span style="color: #a1a1aa;">🔒 Mode Online — hanya domain publik yang bisa di-scan</span>';
+    }
+  }
+
+  document.getElementById('allow-local-toggle').addEventListener('change', async (e) => {
+    const allowLocal = e.target.checked;
+    try {
+      const res = await fetch('/api/settings/local-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allow_local: allowLocal }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Gagal');
+      updateToggleUI(allowLocal);
+      showToast(data.message || 'Setting tersimpan', 'success');
+    } catch (err) {
+      e.target.checked = !allowLocal;
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('add-provider-btn').addEventListener('click', () => {
+    resetForm();
+    document.getElementById('form-title').textContent = '➕ Tambah Provider Baru';
+    document.getElementById('provider-form-card').style.display = 'block';
+    document.getElementById('provider-form-card').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  document.getElementById('cancel-provider-btn').addEventListener('click', () => {
+    document.getElementById('provider-form-card').style.display = 'none';
+    resetForm();
+  });
+
+  function resetForm() {
+    document.getElementById('p-name').value = '';
+    document.getElementById('p-type').value = 'openai';
+    document.getElementById('p-baseurl').value = '';
+    document.getElementById('p-model').value = '';
+    document.getElementById('p-apikey').value = '';
+    document.getElementById('editing-provider-id').value = '';
+    document.getElementById('form-error').style.display = 'none';
+  }
+
+  function showFormError(msg) {
+    const el = document.getElementById('form-error');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  document.getElementById('save-provider-btn').addEventListener('click', async () => {
+    const editingId = document.getElementById('editing-provider-id').value;
+    const name = document.getElementById('p-name').value.trim();
+    const provider_type = document.getElementById('p-type').value;
+    const base_url = document.getElementById('p-baseurl').value.trim();
+    const default_model = document.getElementById('p-model').value.trim();
+    const api_key = document.getElementById('p-apikey').value.trim();
+
+    if (!name) { showFormError('Nama provider wajib diisi'); return; }
+    if (!default_model) { showFormError('Model default wajib diisi'); return; }
+    if (!editingId && !api_key) { showFormError('API key wajib diisi'); return; }
+
+    const payload = { name, provider_type, base_url: base_url || null, default_model };
+    if (api_key) payload.api_key = api_key;
+
+    try {
+      let res;
+      if (editingId) {
+        res = await fetch(`/api/settings/providers/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        res = await fetch('/api/settings/providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Gagal' }));
+        throw new Error(err.detail || 'Gagal menyimpan');
+      }
+      showToast(editingId ? 'Provider diperbarui!' : 'Provider ditambahkan!', 'success');
+      document.getElementById('provider-form-card').style.display = 'none';
+      resetForm();
+      await loadSettings();
+    } catch (e) {
+      showFormError(e.message);
+    }
+  });
+
+  function renderProvidersList() {
+    const container = document.getElementById('providers-list');
+    if (!allProviders.length) {
+      container.innerHTML = '<div style="color: var(--text-muted); padding: 12px;">Belum ada provider. Klik "➕ Tambah Provider" untuk memulai.</div>';
+      document.getElementById('default-card').style.display = 'none';
+      return;
+    }
+    document.getElementById('default-card').style.display = 'block';
+
+    container.innerHTML = allProviders.map(p => `
+      <div class="provider-card ${p.id === currentDefaultId ? 'is-default' : ''}">
+        <div class="p-info">
+          <div class="p-name">
+            ${escapeHtml(p.name)}
+            ${p.id === currentDefaultId ? '<span class="badge-default">⭐ DEFAULT</span>' : ''}
+          </div>
+          <div class="p-meta">
+            ${escapeHtml(p.provider_type)}
+            ${p.base_url ? '• ' + escapeHtml(p.base_url) : ''}
+            • Model: <code>${escapeHtml(p.default_model)}</code>
+            • ${p.has_api_key ? '<span class="badge-key-ok">🔑 Key OK</span>' : '<span class="badge-key-missing">⚠️ No Key</span>'}
+          </div>
+        </div>
+        <div class="p-actions">
+          <button class="star-btn ${p.id === currentDefaultId ? 'active' : ''}" data-action="star" data-id="${p.id}" title="Jadikan Default">⭐</button>
+          <button data-action="test" data-id="${p.id}" title="Test Koneksi">🔌</button>
+          <button data-action="edit" data-id="${p.id}" title="Edit">✏️</button>
+          <button data-action="delete" data-id="${p.id}" title="Hapus">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('button[data-action]').forEach(btn => {
+      btn.addEventListener('click', () => handleProviderAction(btn.dataset.action, parseInt(btn.dataset.id)));
+    });
+  }
+
+  function renderDefaultSelect(data) {
+    const sel = document.getElementById('default-provider-id');
+    sel.innerHTML = allProviders.map(p =>
+      `<option value="${p.id}" ${p.id === data.default_provider_id ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.provider_type)})</option>`
+    ).join('');
+    document.getElementById('default-model-input').value = data.default_model || '';
+  }
+
+  async function handleProviderAction(action, id) {
+    const p = allProviders.find(x => x.id === id);
+    if (!p) return;
+
+    if (action === 'star') {
+      const model = prompt('Model default untuk provider ini:', p.default_model);
+      if (!model) return;
+      try {
+        const res = await fetch('/api/settings/default', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider_id: id, model }),
+        });
+        if (!res.ok) throw new Error('Gagal set default');
+        showToast('Provider default diset!', 'success');
+        loadSettings();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    else if (action === 'test') {
+      showToast(`⏳ Menguji ${p.name}...`, 'info');
+      try {
+        const res = await fetch(`/api/settings/providers/${id}/test`, { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+          showToast(`✅ ${p.name} BERHASIL! Model: ${data.model}`, 'success');
+        } else {
+          showToast(`❌ ${p.name} GAGAL: ${data.error}`, 'error');
+        }
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    else if (action === 'edit') {
+      document.getElementById('form-title').textContent = '✏️ Edit Provider';
+      document.getElementById('editing-provider-id').value = p.id;
+      document.getElementById('p-name').value = p.name;
+      document.getElementById('p-type').value = p.provider_type;
+      document.getElementById('p-baseurl').value = p.base_url || '';
+      document.getElementById('p-model').value = p.default_model;
+      document.getElementById('p-apikey').value = '';
+      document.getElementById('p-apikey').placeholder = 'Kosongkan jika tidak ganti key';
+      document.getElementById('form-error').style.display = 'none';
+      document.getElementById('provider-form-card').style.display = 'block';
+      document.getElementById('provider-form-card').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    else if (action === 'delete') {
+      if (!confirm(`Hapus provider "${p.name}"?`)) return;
+      try {
+        const res = await fetch(`/api/settings/providers/${id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Gagal hapus');
+        showToast('Provider dihapus', 'success');
+        loadSettings();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+  }
+
+  document.getElementById('save-default-btn').addEventListener('click', async () => {
+    const provider_id = parseInt(document.getElementById('default-provider-id').value);
+    const model = document.getElementById('default-model-input').value.trim();
+    if (!provider_id || !model) { showToast('Pilih provider dan isi model', 'error'); return; }
+    try {
+      const res = await fetch('/api/settings/default', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider_id, model }),
+      });
+      if (!res.ok) throw new Error('Gagal');
+      showToast('Default tersimpan!', 'success');
+      loadSettings();
+    } catch (e) { showToast(e.message, 'error'); }
+  });
+
+  function escapeHtml(text) {
+    if (text == null) return '';
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  loadSettings();
+</script>
+{% endblock %}

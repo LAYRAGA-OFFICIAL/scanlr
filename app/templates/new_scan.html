@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Scan Baru — SCANLR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-icon-box icon-purple">
+      <svg viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+        <line class="accent" x1="11" y1="8" x2="11" y2="14"/>
+        <line class="accent" x1="8" y1="11" x2="14" y2="11"/>
+      </svg>
+    </div>
+    <div class="page-title-box">
+      <h1 class="page-title gradient-text">Mulai Pengujian Baru</h1>
+      <p class="page-subtitle">Konfigurasi dan jalankan pemindaian keamanan otomatis dengan <strong>SCANLR</strong></p>
+    </div>
+  </div>
+</div>
+
+<form id="scan-form" class="glass-card scan-form">
+  <div class="form-group">
+    <label>🌐 URL Target</label>
+    <input type="url" id="target-url" placeholder="https://aplikasi-saya.com" required autofocus />
+    <small class="hint">Masukkan URL lengkap dengan https:// atau http://</small>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label>🤖 AI Provider</label>
+      <select id="ai-provider" required>
+        <option value="">⏳ Memuat provider...</option>
+      </select>
+      <small class="hint" id="provider-hint"></small>
+    </div>
+    <div class="form-group">
+      <label>🧠 Model</label>
+      <input type="text" id="ai-model" placeholder="otomatis dari provider" />
+      <small class="hint">Kosongkan untuk pakai model default provider</small>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>📊 Mode Pengujian</label>
+    <div class="mode-grid">
+      <label class="mode-option">
+        <input type="radio" name="mode" value="quick" />
+        <div class="mode-content">
+          <div class="mode-emoji">⚡</div>
+          <div class="mode-name">Cepat</div>
+          <div class="mode-desc">~1 menit</div>
+        </div>
+      </label>
+      <label class="mode-option">
+        <input type="radio" name="mode" value="standard" checked />
+        <div class="mode-content">
+          <div class="mode-emoji">🎯</div>
+          <div class="mode-name">Standar</div>
+          <div class="mode-desc">~3 menit</div>
+        </div>
+      </label>
+      <label class="mode-option">
+        <input type="radio" name="mode" value="deep" />
+        <div class="mode-content">
+          <div class="mode-emoji">🔬</div>
+          <div class="mode-name">Dalam</div>
+          <div class="mode-desc">~10 menit</div>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>🛠️ Security Tools</label>
+    <div class="tools-grid">
+      <label class="tool-check"><input type="checkbox" value="headers" checked /><span>📋 Headers</span><small>CSP, HSTS, dll</small></label>
+      <label class="tool-check"><input type="checkbox" value="ssl" checked /><span>🔒 SSL/TLS</span><small>Cipher, cert</small></label>
+      <label class="tool-check"><input type="checkbox" value="fingerprint" checked /><span>🔍 Fingerprint</span><small>Teknologi</small></label>
+      <label class="tool-check"><input type="checkbox" value="port_scan" checked /><span>🌐 Port Scan</span><small>Port terbuka</small></label>
+      <label class="tool-check"><input type="checkbox" value="cookies" checked /><span>🍪 Cookies</span><small>HttpOnly, Secure</small></label>
+      <label class="tool-check"><input type="checkbox" value="cors" checked /><span>🔀 CORS</span><small>Misconfig</small></label>
+      <label class="tool-check"><input type="checkbox" value="http_methods" checked /><span>🛠️ HTTP Methods</span><small>PUT, DELETE</small></label>
+      <label class="tool-check"><input type="checkbox" value="info_disclosure" checked /><span>📁 Sensitive Files</span><small>.env, .git</small></label>
+      <label class="tool-check"><input type="checkbox" value="robots" checked /><span>🤖 robots.txt</span><small>Leakage</small></label>
+      <label class="tool-check"><input type="checkbox" value="dns" checked /><span>📧 DNS/Email</span><small>SPF, DMARC</small></label>
+      <label class="tool-check"><input type="checkbox" value="waf" checked /><span>🛡️ WAF Detect</span><small>Cloudflare, dll</small></label>
+      <label class="tool-check"><input type="checkbox" value="vuln_scan" checked /><span>💥 Nuclei</span><small>CVE scan</small></label>
+    </div>
+  </div>
+
+  <div class="form-group consent-group">
+    <label class="consent-label">
+      <input type="checkbox" id="consent" required />
+      <span>⚠️ Saya menyatakan memiliki <strong>izin tertulis</strong> untuk memindai target ini dan bertanggung jawab penuh atas penggunaannya. Pemindaian tanpa izin adalah ilegal.</span>
+    </label>
+  </div>
+
+  <button type="submit" id="submit-btn" class="btn-primary btn-large">
+    🚀 MULAI PEMINDAIAN SEKARANG
+  </button>
+</form>
+
+<script>
+  let providersList = [];
+  let defaultProviderId = null;
+
+  async function loadProviders() {
+    const select = document.getElementById('ai-provider');
+    const hint = document.getElementById('provider-hint');
+
+    try {
+      const res = await fetch('/api/settings');
+      const data = await res.json();
+      providersList = data.providers || [];
+      defaultProviderId = data.default_provider_id;
+
+      if (providersList.length === 0) {
+        select.innerHTML = '<option value="">❌ Belum ada provider</option>';
+        select.disabled = true;
+        hint.innerHTML = '⚠️ Tambahkan provider dulu di halaman <a href="/settings" style="color:#00d9ff;">Pengaturan</a>';
+        return;
+      }
+
+      select.innerHTML = providersList.map(p => {
+        const isDefault = p.id === defaultProviderId;
+        const keyStatus = p.has_api_key ? '🔑' : '⚠️';
+        return `<option value="${p.id}" data-model="${escapeHtml(p.default_model)}" ${isDefault ? 'selected' : ''}>
+          ${keyStatus} ${escapeHtml(p.name)} (${escapeHtml(p.provider_type)})
+        </option>`;
+      }).join('');
+
+      select.disabled = false;
+      onProviderChange();
+
+      const current = providersList.find(p => p.id === defaultProviderId);
+      if (current) {
+        hint.innerHTML = `Default: <strong>${escapeHtml(current.name)}</strong> — model <code>${escapeHtml(current.default_model)}</code>`;
+      } else {
+        hint.innerHTML = `Ada ${providersList.length} provider tersedia`;
+      }
+    } catch (e) {
+      console.error(e);
+      select.innerHTML = '<option value="">❌ Gagal memuat provider</option>';
+      select.disabled = true;
+      hint.innerHTML = '⚠️ Cek koneksi server';
+    }
+  }
+
+  function onProviderChange() {
+    const select = document.getElementById('ai-provider');
+    const modelInput = document.getElementById('ai-model');
+    const selectedOption = select.options[select.selectedIndex];
+    if (selectedOption && selectedOption.dataset.model) {
+      modelInput.value = selectedOption.dataset.model;
+    }
+  }
+
+  document.getElementById('ai-provider').addEventListener('change', onProviderChange);
+
+  document.getElementById('scan-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const url = document.getElementById('target-url').value.trim();
+    const providerId = document.getElementById('ai-provider').value;
+    const model = document.getElementById('ai-model').value.trim();
+    const mode = document.querySelector('input[name="mode"]:checked').value;
+    const tools = Array.from(document.querySelectorAll('.tool-check input:checked')).map(i => i.value);
+    const consent = document.getElementById('consent').checked;
+
+    if (!consent) {
+      showToast('Anda harus menyetujui pernyataan izin', 'error');
+      return;
+    }
+    if (!providerId) {
+      showToast('Pilih provider AI terlebih dahulu', 'error');
+      return;
+    }
+    if (tools.length === 0) {
+      showToast('Pilih minimal satu tool', 'error');
+      return;
+    }
+
+    const prov = providersList.find(p => p.id === parseInt(providerId));
+    if (!prov) {
+      showToast('Provider tidak valid', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Memulai scan...';
+
+    try {
+      const res = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url,
+          provider: prov.provider_type,
+          model: model || prov.default_model,
+          mode,
+          tools,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Gagal memulai scan' }));
+        throw new Error(err.detail || 'Gagal memulai scan');
+      }
+      const scan = await res.json();
+      showToast('Scan dimulai! Mengalihkan...', 'success');
+      setTimeout(() => location.href = `/scan/${scan.id}`, 800);
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '🚀 MULAI PEMINDAIAN SEKARANG';
+    }
+  });
+
+  function escapeHtml(text) {
+    if (text == null) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  loadProviders();
+</script>
+{% endblock %}
