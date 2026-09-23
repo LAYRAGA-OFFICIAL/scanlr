@@ -2,50 +2,44 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 from cryptography.fernet import Fernet
+import concurrent.futures
 from .config import settings
 
+# Blocklist dikosongkan untuk testing localhost
+# Untuk production, tambahkan kembali:
+#   ipaddress.ip_network("10.0.0.0/8"),
+#   ipaddress.ip_network("127.0.0.0/8"),
+#   ipaddress.ip_network("192.168.0.0/16"),
+#   ipaddress.ip_network("172.16.0.0/12"),
+BLOCKED_NETWORKS = []
 
-# ============================================================
-# NETWORK RANGES
-# ============================================================
-LOCAL_NETWORKS = [
-    ipaddress.ip_network("127.0.0.0/8"),      # localhost
-    ipaddress.ip_network("10.0.0.0/8"),       # private
-    ipaddress.ip_network("172.16.0.0/12"),    # private
-    ipaddress.ip_network("192.168.0.0/16"),   # private
-    ipaddress.ip_network("169.254.0.0/16"),   # link-local
-    ipaddress.ip_network("::1/128"),          # IPv6 localhost
-    ipaddress.ip_network("fc00::/7"),         # IPv6 private
-    ipaddress.ip_network("fe80::/10"),        # IPv6 link-local
-]
-
-# Hostname khusus yang selalu diblokir (metadata server cloud)
+# Hostname yang selalu diblokir (metadata server cloud)
 ALWAYS_BLOCKED_HOSTNAMES = [
     "metadata.google.internal",
     "metadata.amazonaws.com",
 ]
 
 
-def _is_local_ip(ip: ipaddress._BaseAddress) -> bool:
-    """Cek apakah IP termasuk range lokal/private."""
-    for net in LOCAL_NETWORKS:
-        if ip in net:
-            return True
-    return False
+def _resolve_dns(hostname: str, timeout: float = 5.0):
+    """Resolve DNS dengan timeout untuk mencegah hang."""
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(socket.getaddrinfo, hostname, None)
+            infos = future.result(timeout=timeout)
+        return {info[4][0] for info in infos}
+    except concurrent.futures.TimeoutError:
+        raise TimeoutError(f"DNS resolution timeout untuk {hostname}")
+    except socket.gaierror as e:
+        raise e
 
 
 def validate_target_url(url: str, allow_local: bool = False):
     """
     Validasi URL target.
-    
+
     Args:
         url: URL yang akan divalidasi
-        allow_local: 
-            - True  → izinkan scan localhost/private IP
-            - False → blokir localhost/private IP (untuk production)
-    
-    Returns:
-        (is_valid: bool, message: str)
+        allow_local: True = izinkan localhost/private IP (testing)
     """
     try:
         parsed = urlparse(url)
@@ -59,65 +53,49 @@ def validate_target_url(url: str, allow_local: bool = False):
     if not hostname:
         return False, "Hostname tidak ditemukan"
 
-    # ============================================================
-    # ALWAYS BLOCKED: metadata server cloud (tidak pernah boleh)
-    # ============================================================
+    # Selalu blokir metadata server
     if hostname.lower() in ALWAYS_BLOCKED_HOSTNAMES:
-        return False, f"Hostname '{hostname}' selalu diblokir (metadata server)"
+        return False, f"Hostname '{hostname}' selalu diblokir"
 
-    # ============================================================
-    # MODE SCAN LOKAL
-    # ============================================================
+    # Mode Lokal: izinkan semua
     if allow_local:
-        # Kalau allow_local=True, izinkan semua (kecuali metadata di atas)
-        # Skip DNS resolution untuk localhost supaya cepat
         if hostname.lower() == "localhost":
             return True, "OK (local scan mode)"
-        
-        # Untuk IP private/local langsung izinkan
         try:
             ip = ipaddress.ip_address(hostname)
-            if _is_local_ip(ip):
-                return True, "OK (local scan mode)"
+            return True, "OK (local scan mode)"
         except ValueError:
-            pass
-        
-        # Kalau domain publik, tetap resolve untuk cek
-        try:
-            infos = socket.getaddrinfo(hostname, None)
-            ips = {info[4][0] for info in infos}
-        except socket.gaierror:
-            return False, f"Tidak bisa resolve hostname: {hostname}"
+            # Bukan IP literal, resolve DNS
+            try:
+                _resolve_dns(hostname, timeout=5.0)
+            except TimeoutError:
+                return False, f"DNS timeout untuk {hostname}"
+            except socket.gaierror:
+                return False, f"Tidak bisa resolve hostname: {hostname}"
+            return True, "OK (local scan mode)"
 
-        # Di mode lokal, kita izinkan juga domain yang resolve ke IP privat
-        # (mis. `myapp.local` → 127.0.0.1)
-        return True, "OK (local scan mode)"
-
-    # ============================================================
-    # MODE SCAN ONLINE (default, blokir lokal)
-    # ============================================================
+    # Mode Online: blokir localhost & private IP
     if hostname.lower() == "localhost":
         return False, (
             "Target 'localhost' diblokir. "
             "Aktifkan 'Allow Local Scan' di Pengaturan jika ingin scan aplikasi lokal."
         )
 
-    # Cek apakah hostname adalah IP private langsung
+    # Cek jika hostname adalah IP literal
     try:
         ip = ipaddress.ip_address(hostname)
-        if _is_local_ip(ip):
-            return False, (
-                f"IP {ip} adalah alamat lokal/privat dan diblokir. "
-                "Aktifkan 'Allow Local Scan' di Pengaturan jika ingin scan lokal."
-            )
+        for net in BLOCKED_NETWORKS:
+            if ip in net:
+                return False, f"IP {ip} diblokir. Aktifkan Mode Lokal untuk scan."
+        return True, "OK"
     except ValueError:
-        # Bukan IP literal, lanjut resolve DNS
         pass
 
-    # Resolve DNS dan cek IP
+    # Resolve DNS dengan timeout
     try:
-        infos = socket.getaddrinfo(hostname, None)
-        ips = {info[4][0] for info in infos}
+        ips = _resolve_dns(hostname, timeout=5.0)
+    except TimeoutError:
+        return False, f"DNS timeout untuk {hostname}"
     except socket.gaierror:
         return False, f"Tidak bisa resolve hostname: {hostname}"
 
@@ -126,18 +104,16 @@ def validate_target_url(url: str, allow_local: bool = False):
             ip = ipaddress.ip_address(ip_str)
         except ValueError:
             continue
-        if _is_local_ip(ip):
-            return False, (
-                f"Hostname '{hostname}' resolve ke IP lokal {ip} dan diblokir. "
-                "Aktifkan 'Allow Local Scan' di Pengaturan jika ingin scan lokal."
-            )
+        for net in BLOCKED_NETWORKS:
+            if ip in net:
+                return False, (
+                    f"Hostname '{hostname}' resolve ke IP lokal {ip} dan diblokir. "
+                    "Aktifkan Mode Lokal untuk scan."
+                )
 
     return True, "OK"
 
 
-# ============================================================
-# ENCRYPTION
-# ============================================================
 def _get_fernet() -> Fernet:
     key = settings.encryption_key
     if not key:

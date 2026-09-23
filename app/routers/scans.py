@@ -3,7 +3,7 @@ import uuid
 import json
 from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
@@ -61,13 +61,13 @@ async def _get_allow_local(db: AsyncSession) -> bool:
 @router.post("")
 async def create_scan(
     payload: ScanCreatePayload,
-    bg: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    # Baca setting allow_local
-    allow_local = await _get_allow_local(db)
+    print(f"[API] create_scan called: url={payload.url}", flush=True)
 
-    # Validasi URL (mode lokal atau online)
+    allow_local = await _get_allow_local(db)
+    print(f"[API] allow_local={allow_local}", flush=True)
+
     is_safe, msg = validate_target_url(payload.url, allow_local=allow_local)
     if not is_safe:
         raise HTTPException(400, f"Target tidak diizinkan: {msg}")
@@ -91,7 +91,9 @@ async def create_scan(
     LOG_BUFFERS[scan.id] = asyncio.Queue()
     PROGRESS_BUFFERS[scan.id] = 0
 
-    bg.add_task(_run_scan_task, scan.id, payload.url, payload.tools, allow_local)
+    # Gunakan asyncio.create_task (lebih reliable dari BackgroundTasks)
+    asyncio.create_task(_run_scan_task(scan.id, payload.url, payload.tools, allow_local))
+    print(f"[API] Background task scheduled for scan_id={scan.id}", flush=True)
 
     return scan_to_dict(scan)
 
@@ -113,7 +115,7 @@ async def _log_async(scan_id: str, level: str, message: str):
                     "created_at": entry.created_at.isoformat(),
                 })
     except Exception as e:
-        print(f"[log_async error] {e}")
+        print(f"[log_async error] {e}", flush=True)
 
 
 async def _update_progress(scan_id: str, p: int):
@@ -125,33 +127,46 @@ async def _update_progress(scan_id: str, p: int):
                 scan.progress = p
                 await s.commit()
     except Exception as e:
-        print(f"[update_progress error] {e}")
+        print(f"[update_progress error] {e}", flush=True)
 
 
 async def _run_scan_task(scan_id: str, url: str, tools: list, allow_local: bool = False):
+    print(f"[WORKER] START scan_id={scan_id} url={url} allow_local={allow_local}", flush=True)
+
     try:
         async with AsyncSessionLocal() as db:
             scan = await db.get(models.Scan, scan_id)
             if not scan:
+                print(f"[WORKER] Scan not found: {scan_id}", flush=True)
                 return
             scan.status = "running"
             scan.started_at = datetime.utcnow()
             await db.commit()
+            print(f"[WORKER] Set status=running", flush=True)
     except Exception as e:
-        print(f"[run_scan_task init error] {e}")
+        print(f"[run_scan_task init error] {e}", flush=True)
         return
 
     async def log_cb(level: str, message: str):
+        print(f"[LOG] {level}: {message}", flush=True)
         await _log_async(scan_id, level, message)
 
     async def progress_cb(p: int):
+        print(f"[PROGRESS] {p}%", flush=True)
         await _update_progress(scan_id, p)
 
     try:
+        print(f"[WORKER] Calling run_scan...", flush=True)
         result = await run_scan(None, scan_id, url, tools, log_cb, progress_cb, allow_local=allow_local)
+        print(f"[WORKER] run_scan returned: status={result.get('status')}", flush=True)
     except Exception as e:
-        print(f"[run_scan error] {e}")
-        await _log_async(scan_id, "error", f"❌ Fatal error: {e}")
+        import traceback
+        traceback.print_exc()
+        print(f"[run_scan error] {e}", flush=True)
+        try:
+            await _log_async(scan_id, "error", f"❌ Fatal error: {e}")
+        except Exception:
+            pass
         result = {
             "status": "failed",
             "error_message": str(e),
@@ -218,8 +233,9 @@ async def _run_scan_task(scan_id: str, url: str, tools: list, allow_local: bool 
                 scan.error_message = result.get("error_message", "Unknown error")
 
             await db.commit()
+            print(f"[WORKER] Scan finished: status={scan.status}", flush=True)
     except Exception as e:
-        print(f"[run_scan_task save error] {e}")
+        print(f"[run_scan_task save error] {e}", flush=True)
 
     q = LOG_BUFFERS.get(scan_id)
     if q:

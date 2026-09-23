@@ -29,6 +29,8 @@ async def run_scan(
     progress_cb: ProgressCallback,
     allow_local: bool = False,
 ) -> Dict[str, Any]:
+    print(f"[ENGINE] run_scan started: url={url} tools={len(tools)} allow_local={allow_local}", flush=True)
+
     start = time.time()
     all_findings: List[Dict[str, Any]] = []
     all_techs: List[Dict[str, Any]] = []
@@ -37,7 +39,24 @@ async def run_scan(
     # 1. Validasi SSRF
     mode_label = "LOKAL" if allow_local else "ONLINE"
     await log_cb("info", f"🔍 Memvalidasi target ({mode_label} mode): {url}")
-    is_safe, msg = validate_target_url(url, allow_local=allow_local)
+
+    try:
+        is_safe, msg = validate_target_url(url, allow_local=allow_local)
+    except Exception as e:
+        print(f"[ENGINE] validate error: {e}", flush=True)
+        await log_cb("error", f"❌ Gagal validasi: {e}")
+        await progress_cb(100)
+        return {
+            "status": "failed",
+            "error_message": f"Validation error: {e}",
+            "findings": [],
+            "techs": [],
+            "tool_calls": [],
+            "risk_score": None,
+            "grade": None,
+            "duration_sec": int(time.time() - start),
+        }
+
     if not is_safe:
         await log_cb("error", f"❌ Target ditolak: {msg}")
         await progress_cb(100)
@@ -51,6 +70,7 @@ async def run_scan(
             "grade": None,
             "duration_sec": int(time.time() - start),
         }
+
     await log_cb("success", f"✅ Target valid ({msg}), memulai scan...")
 
     # 2. Mapping tools
@@ -91,6 +111,7 @@ async def run_scan(
                     return tool_id, name, [], int((time.time() - t0) * 1000), "skipped"
             result = await func(url)
         except Exception as e:
+            print(f"[ENGINE] {tool_id} error: {e}", flush=True)
             await log_cb("error", f"❌ {name} gagal: {e}")
             result = []
 
@@ -99,14 +120,17 @@ async def run_scan(
         await progress_cb(int((completed / total) * 90))
         return tool_id, name, result, duration, "success"
 
+    # 3. Jalankan paralel
     tasks = [run_one(tid, tname, tfunc) for tid, tname, tfunc in active_tools]
     if tasks:
         results = await asyncio.gather(*tasks, return_exceptions=True)
     else:
         results = []
 
+    # 4. Kumpulkan hasil
     for item in results:
         if isinstance(item, Exception):
+            print(f"[ENGINE] Tool exception: {item}", flush=True)
             await log_cb("error", f"❌ Tool error: {item}")
             continue
         tool_id, name, result, duration, status = item
@@ -139,6 +163,7 @@ async def run_scan(
 
     await progress_cb(95)
 
+    # 5. Hitung risk
     await log_cb("ai", "🤖 AI Agent: Menghitung risk score...")
     risk, grade = compute_risk(all_findings)
     duration_sec = int(time.time() - start)
@@ -147,6 +172,8 @@ async def run_scan(
     await log_cb("success", f"✅ Scan selesai. {len(all_findings)} findings.")
 
     await progress_cb(100)
+
+    print(f"[ENGINE] run_scan done: {len(all_findings)} findings, {duration_sec}s", flush=True)
 
     return {
         "status": "done",

@@ -18,7 +18,6 @@
       return;
     }
 
-    // 1) Load highlight.js CSS
     if (!document.getElementById('hljs-theme')) {
       const link = document.createElement('link');
       link.id = 'hljs-theme';
@@ -27,7 +26,6 @@
       document.head.appendChild(link);
     }
 
-    // 2) Load highlight.js JS
     const hljsScriptId = 'hljs-script';
     if (document.getElementById(hljsScriptId)) {
       loadMarkedScript(callback);
@@ -136,33 +134,38 @@
   async function loadScan() {
     try {
       currentScan = await apiFetch(`/api/scans/${SCAN_ID}`);
+      console.log('[LOAD] scan:', currentScan.status, currentScan.progress + '%', 'findings:', currentScan.findings_count);
       renderOverview();
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('[LOAD scan]', e); }
   }
 
   async function loadFindings() {
     try {
       findings = await apiFetch(`/api/scans/${SCAN_ID}/findings`);
+      console.log('[LOAD] findings:', findings.length);
       renderFindings();
+      renderSeverityChart();
       const fc = document.getElementById('findings-count');
       const ifEl = document.getElementById('info-findings');
       if (fc) fc.textContent = findings.length;
       if (ifEl) ifEl.textContent = findings.length;
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('[LOAD findings]', e); }
   }
 
   async function loadTechnologies() {
     try {
       technologies = await apiFetch(`/api/scans/${SCAN_ID}/technologies`);
+      console.log('[LOAD] technologies:', technologies.length);
       renderTechnologies();
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('[LOAD tech]', e); }
   }
 
   async function loadToolCalls() {
     try {
       toolCalls = await apiFetch(`/api/scans/${SCAN_ID}/tool-calls`);
+      console.log('[LOAD] tool-calls:', toolCalls.length);
       renderToolCalls();
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('[LOAD tools]', e); }
   }
 
   async function loadChatHistory() {
@@ -170,7 +173,20 @@
       const msgs = await apiFetch(`/api/scans/${SCAN_ID}/chat`);
       msgs.forEach(m => appendChatMessage(m.role, m.content, false));
       if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error('[LOAD chat]', e); }
+  }
+
+  // ============================================================
+  // REFRESH ALL (untuk dipanggil setelah scan selesai)
+  // ============================================================
+  async function refreshAllData() {
+    console.log('[REFRESH] Loading all data...');
+    await Promise.all([
+      loadScan(),
+      loadFindings(),
+      loadTechnologies(),
+      loadToolCalls(),
+    ]);
   }
 
   // ============================================================
@@ -375,13 +391,13 @@
       try {
         const data = JSON.parse(e.data);
         if (data.__done__) {
+          console.log('[SSE] Scan done signal received, refreshing...');
           if (logEventSource) { logEventSource.close(); logEventSource = null; }
-          setTimeout(() => {
-            loadScan();
-            loadFindings();
-            loadTechnologies();
-            loadToolCalls();
-          }, 500);
+
+          // Refresh 3x dengan delay untuk pastikan DB commit selesai
+          setTimeout(() => refreshAllData(), 500);
+          setTimeout(() => refreshAllData(), 2000);
+          setTimeout(() => refreshAllData(), 4000);
           return;
         }
         appendLog(data);
@@ -426,19 +442,23 @@
       if (pollCount > MAX_POLLS) {
         clearInterval(pollInterval);
         pollInterval = null;
-        if (typeof showToast === 'function') showToast('Scan timeout', 'error');
         return;
       }
       try {
         const scan = await apiFetch(`/api/scans/${SCAN_ID}`);
         currentScan = scan;
         renderOverview();
+
         if (scan.status !== 'running' && scan.status !== 'queued') {
+          console.log('[POLL] Scan finished, stopping & refreshing...');
           clearInterval(pollInterval);
           pollInterval = null;
-          loadFindings();
-          loadTechnologies();
-          loadToolCalls();
+
+          // Refresh data
+          await refreshAllData();
+
+          // Refresh lagi setelah 2 detik
+          setTimeout(() => refreshAllData(), 2000);
         }
       } catch (e) { console.error(e); }
     }, 2000);
@@ -643,10 +663,7 @@
   // INIT
   // ============================================================
   loadMarked(() => {
-    loadScan();
-    loadFindings();
-    loadTechnologies();
-    loadToolCalls();
+    refreshAllData();
     loadChatHistory();
     startLogStream();
 
